@@ -1043,7 +1043,54 @@ let pendingRoom=urlRoom;
 function rpc(fn,args){const ctl=window.AbortController?new AbortController():null;const tm=setTimeout(()=>ctl&&ctl.abort(),7000);
   return fetch(SB_URL+'/rest/v1/rpc/'+fn,{method:'POST',headers:{apikey:SB_KEY,'Content-Type':'application/json'},body:JSON.stringify(args),signal:ctl?ctl.signal:undefined})
     .then(async r=>{clearTimeout(tm);const j=await r.json().catch(()=>null);if(!r.ok)throw new Error((j&&j.message)||('http '+r.status));return j;});}
-function raceErr(e){const m=String(e&&e.message||e);return /no room/.test(m)?'לא מצאנו חדר עם המספר הזה. בדקו את המספר.':/room full/.test(m)?'החדר מלא (עד 9 שחקנים).':/rate/.test(m)?'יותר מדי ניסיונות. חכו כמה דקות.':'אין חיבור כרגע. בדקו את האינטרנט ונסו שוב.';}
+
+// ================= LIVE RACE, DIRECT PHONE-TO-PHONE (WebRTC via the free public PeerJS signaling server) =================
+// The phone that creates the room keeps the room in memory and answers the others; no database involved.
+const PEER_LIB='https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js',PEER_PREFIX='stretchit-room-';
+let P2P={peer:null,conn:null,host:null,pending:{},seq:0,fails:0};
+function loadPeer(){if(window.Peer)return Promise.resolve();return new Promise((ok,bad)=>{const s=document.createElement('script');s.src=PEER_LIB;s.async=true;s.onload=()=>window.Peer?ok():bad(new Error('no peer lib'));s.onerror=()=>bad(new Error('no peer lib'));document.head.appendChild(s);});}
+function p2pReset(){try{if(P2P.conn)P2P.conn.close()}catch(e){}try{if(P2P.peer)P2P.peer.destroy()}catch(e){}Object.values(P2P.pending).forEach(p=>{clearTimeout(p.t);p.bad(new Error('closed'))});P2P={peer:null,conn:null,host:null,pending:{},seq:0,fails:0};}
+// ---- host side: the room lives here ----
+function hostState(){const R=P2P.host,now=Date.now();return {now:new Date(now).toISOString(),room:{code:R.code,host:R.host,state:R.state,round:R.round,level:R.level,seed:R.seed,start_at:R.start_at},
+  players:[...R.players.values()].map(p=>({id:p.id,name:p.name,round:p.round,score:p.score,homes:p.homes,done:p.done,online:now-p.seen<20000,joined_at:p.joined_at})).sort((a,b)=>b.score-a.score||Date.parse(a.joined_at)-Date.parse(b.joined_at))};}
+function hostHandle(fn,a){const R=P2P.host;if(!R)throw new Error('no room');const now=Date.now();
+  if(fn==='race_join'){let p=R.players.get(a.p_device);if(!p){if(R.players.size>=9)throw new Error('room full');p={id:String(a.p_device).slice(-6),joined_at:new Date(now).toISOString(),round:0,score:0,homes:0,done:false};R.players.set(a.p_device,p);}
+    p.name=String(a.p_name||'שחקן').slice(0,16);p.seen=now;return hostState();}
+  const p=R.players.get(a.p_device);if(!p)throw new Error('no room');p.seen=now;
+  if(fn==='race_start'){if(a.p_device!==R.hostDevice)throw new Error('not host');R.state='countdown';R.round++;R.level=Math.max(1,Math.min(10,a.p_level|0||1));R.seed=Math.floor(Math.random()*2e9)+1;R.start_at=new Date(now+6000).toISOString();
+    R.players.forEach(q=>{q.score=0;q.homes=0;q.done=false;});return hostState();}
+  if(fn==='race_report'){if(a.p_round===R.round){p.round=a.p_round;p.score=Math.max(0,Math.min(150000,a.p_score|0));p.homes=Math.max(0,Math.min(10,a.p_homes|0));p.done=!!a.p_done;}return hostState();}
+  if(fn==='race_state')return hostState();
+  throw new Error('bad call');}
+function hostOpen(code){return new Promise((ok,bad)=>{const peer=new Peer(PEER_PREFIX+code,{debug:0});let done=false;
+  peer.on('open',()=>{done=true;ok(peer);});
+  peer.on('error',e=>{if(!done){done=true;try{peer.destroy()}catch(x){}bad(e);}});
+  setTimeout(()=>{if(!done){done=true;try{peer.destroy()}catch(x){}bad(new Error('timeout'));}},12000);});}
+async function hostCreate(device,name){p2pReset();await loadPeer();let peer=null,code='';
+  for(let i=0;i<6&&!peer;i++){code=String(1000+Math.floor(Math.random()*9000));try{peer=await hostOpen(code);}catch(e){if(!(e&&e.type==='unavailable-id'))throw e;}}
+  if(!peer)throw new Error('no free code');
+  P2P.peer=peer;P2P.host={code,hostDevice:device,host:String(device).slice(-6),state:'lobby',round:0,level:1,seed:0,start_at:null,players:new Map()};
+  peer.on('connection',conn=>{conn.on('data',msg=>{if(!msg||typeof msg!=='object')return;let reply;try{reply={id:msg.id,ok:true,data:hostHandle(msg.fn,msg.args||{})};}catch(e){reply={id:msg.id,ok:false,err:String(e&&e.message||e)};}try{conn.send(reply)}catch(e){}});});
+  peer.on('disconnected',()=>{try{peer.reconnect()}catch(e){}});
+  return hostHandle('race_join',{p_device:device,p_name:name});}
+// ---- guest side ----
+async function guestJoin(code,device,name){p2pReset();await loadPeer();
+  const peer=new Peer({debug:0});P2P.peer=peer;
+  await new Promise((ok,bad)=>{let d=false;peer.on('open',()=>{d=true;ok()});peer.on('error',e=>{if(!d){d=true;bad(e)}});setTimeout(()=>{if(!d){d=true;bad(new Error('timeout'))}},12000);});
+  const conn=peer.connect(PEER_PREFIX+code,{reliable:true,serialization:'json'});P2P.conn=conn;
+  await new Promise((ok,bad)=>{let d=false;conn.on('open',()=>{d=true;ok()});peer.on('error',e=>{if(!d){d=true;bad(e&&e.type==='peer-unavailable'?new Error('no room'):e)}});setTimeout(()=>{if(!d){d=true;bad(new Error('no room'))}},12000);});
+  conn.on('data',msg=>{const p=msg&&P2P.pending[msg.id];if(!p)return;delete P2P.pending[msg.id];clearTimeout(p.t);msg.ok?p.ok(msg.data):p.bad(new Error(msg.err||'error'));});
+  conn.on('close',()=>{Object.values(P2P.pending).forEach(p=>{clearTimeout(p.t);p.bad(new Error('host left'))});P2P.pending={};});
+  return guestCall('race_join',{p_code:code,p_device:device,p_name:name});}
+function guestCall(fn,args){return new Promise((ok,bad)=>{const c=P2P.conn;if(!c||!c.open){bad(new Error('host left'));return;}const id=++P2P.seq;
+  P2P.pending[id]={ok,bad,t:setTimeout(()=>{delete P2P.pending[id];bad(new Error('timeout'))},6000)};try{c.send({id,fn,args})}catch(e){clearTimeout(P2P.pending[id].t);delete P2P.pending[id];bad(e)}});}
+// same interface the race screens already use
+function raceRpc(fn,args){
+  if(fn==='race_create')return hostCreate(args.p_device,args.p_name);
+  if(fn==='race_join')return guestJoin(String(args.p_code),args.p_device,args.p_name);
+  if(P2P.host){try{return Promise.resolve(hostHandle(fn,args));}catch(e){return Promise.reject(e);}}
+  return guestCall(fn,args);}
+function raceErr(e){const m=String(e&&e.message||e);return /no room/.test(m)?'לא מצאנו חדר עם המספר הזה. בדקו את המספר.':/room full/.test(m)?'החדר מלא (עד 9 שחקנים).':/host left/.test(m)?'המארח יצא מהחדר. אפשר ליצור חדר חדש.':/no peer lib|timeout|network|server/i.test(m)?'אין חיבור כרגע. בדקו את האינטרנט ונסו שוב.':'לא הצלחנו להתחבר לחדר. ודאו שהמארח נמצא במסך החדר ונסו שוב.';}
 function openRace(code){if(!me()){pendingRoom=code||pendingRoom||'';openPlayers(true);return;}
   show('sRace');$('rErr').textContent='';$('rErr2').textContent='';
   if(race){raceLobbyView();return;}
@@ -1055,35 +1102,35 @@ function raceBegin(st){race={code:st.room.code,level:race&&race.level||1,played:
   try{history.replaceState(null,'','?room='+race.code)}catch(e){}
   raceLobbyView();racePoll();}
 $('rCreate').onclick=()=>{click();const b=$('rCreate');b.disabled=true;$('rErr').textContent='';
-  rpc('race_create',{p_device:DB.device,p_name:pubName(me())}).then(st=>{raceBegin(st);toast('החדר מוכן! שלחו את המספר')}).catch(e=>{$('rErr').textContent=raceErr(e)}).finally(()=>{b.disabled=false});};
+  raceRpc('race_create',{p_device:DB.device,p_name:pubName(me())}).then(st=>{raceBegin(st);toast('החדר מוכן! שלחו את המספר')}).catch(e=>{$('rErr').textContent=raceErr(e)}).finally(()=>{b.disabled=false});};
 function raceJoin(code){code=String(code||'').replace(/\D/g,'');if(code.length!==4){$('rErr').textContent='מספר חדר הוא 4 ספרות.';return;}
   $('rJoin').disabled=true;$('rErr').textContent='';
-  rpc('race_join',{p_code:code,p_device:DB.device,p_name:pubName(me())}).then(st=>{raceBegin(st);buzz([20,40,20]);}).catch(e=>{$('rErr').textContent=raceErr(e)}).finally(()=>{$('rJoin').disabled=false});}
+  raceRpc('race_join',{p_code:code,p_device:DB.device,p_name:pubName(me())}).then(st=>{raceBegin(st);buzz([20,40,20]);}).catch(e=>{$('rErr').textContent=raceErr(e)}).finally(()=>{$('rJoin').disabled=false});}
 $('rJoin').onclick=()=>{click();raceJoin($('rCode').value)};
 $('rCode').addEventListener('keydown',e=>{if(e.key==='Enter')raceJoin($('rCode').value)});
 $('rCode').addEventListener('input',e=>{const v=e.target.value.replace(/\D/g,'').slice(0,4);if(v!==e.target.value)e.target.value=v;if(v.length===4)raceJoin(v);});
 $('bRace').onclick=()=>{click();openRace()};
 $('rBack').onclick=()=>{click();if(race&&!confirm('לצאת מהחדר?'))return;raceLeave()};
 $('rLeave').onclick=()=>{click();raceLeave()};
-function raceLeave(){if(race){clearTimeout(race.timer);race=null;}$('rTicker').hidden=true;$('ovCount').hidden=true;try{history.replaceState(null,'',location.pathname)}catch(e){}show('sHome');}
+function raceLeave(){if(race){clearTimeout(race.timer);race=null;}p2pReset();$('rTicker').hidden=true;$('ovCount').hidden=true;try{history.replaceState(null,'',location.pathname)}catch(e){}show('sHome');}
 $('rShare').onclick=async()=>{click();const url=(location.protocol==='https:'&&!/claude|anthropic/.test(location.host)?location.origin:'https://stretch-it-three.vercel.app')+'/?room='+race.code;
   const text='בואו למרוץ ב-Stretch It! מספר החדר: '+race.code+'\n'+url;
   try{if(navigator.share){await navigator.share({text});return;}}catch(e){if(e&&e.name==='AbortError')return;}
   try{await navigator.clipboard.writeText(text);toast('ההזמנה הועתקה. הדביקו בוואטסאפ');}catch(e){toast('מספר החדר: '+race.code);}};
 $('rStart').onclick=()=>{click();const b=$('rStart');b.disabled=true;$('rErr2').textContent='';
-  rpc('race_start',{p_code:race.code,p_device:DB.device,p_level:race.level||1}).then(st=>raceHandle(st)).catch(e=>{$('rErr2').textContent=raceErr(e)}).finally(()=>{b.disabled=false});};
+  raceRpc('race_start',{p_code:race.code,p_device:DB.device,p_level:race.level||1}).then(st=>raceHandle(st)).catch(e=>{$('rErr2').textContent=raceErr(e)}).finally(()=>{b.disabled=false});};
 function raceIsHost(){return race&&race.state&&race.state.room&&race.state.room.host===myTail();}
 function raceRenderLobby(st){const L=$('rPlayers');L.textContent='';
   (st.players||[]).slice().sort((a,b)=>Date.parse(a.joined_at)-Date.parse(b.joined_at)).forEach(p=>{const d=document.createElement('div');d.className='rp'+(p.online?'':' off')+(p.id===myTail()?' me':'');
     const dot=document.createElement('i');dot.className='dot';const n=document.createElement('span');n.textContent=p.name;const t=document.createElement('span');t.className='tag';
     t.textContent=[p.id===st.room.host?'מארח':'',p.id===myTail()?'אתם':'',p.online?'':'לא מחובר'].filter(Boolean).join(' · ');d.append(dot,n,t);L.appendChild(d);});
-  const host=raceIsHost();$('rHostBox').hidden=!host;$('rWait').hidden=host;
+  const host=raceIsHost();$('rHostBox').hidden=!host;$('rWait').hidden=host;if(host&&!$('rHostTip')){const t=document.createElement('p');t.id='rHostTip';t.className='note';t.style.textAlign='center';t.textContent='המארח: השאירו את המשחק פתוח עד סוף המרוץ, החדר נמצא בטלפון שלכם.';$('rHostBox').appendChild(t);}
   if(host)$('rStart').textContent=(st.players||[]).length<2?'התחל מרוץ (מחכים לחברים…)':'התחל מרוץ · '+st.players.length+' שחקנים';}
 // one loop: heartbeat + my live score; reacts to a new round started by the host
 function racePoll(){if(!race)return;clearTimeout(race.timer);
   const inRound=cfg.race&&race.played===(race.state&&race.state.room.round)&&(running||ended);
   const args={p_code:race.code,p_device:DB.device,p_round:inRound?race.played:-1,p_score:inRound?score:0,p_homes:inRound?homes:0,p_done:inRound?ended:false};
-  rpc('race_report',args).then(st=>{if(race)raceHandle(st)}).catch(()=>{}).finally(()=>{if(race)race.timer=setTimeout(racePoll,running?1300:1500)});}
+  raceRpc('race_report',args).then(st=>{P2P.fails=0;if(race)raceHandle(st)}).catch(e=>{P2P.fails++;if(/host left/.test(String(e&&e.message))||P2P.fails>=5){const m='המארח יצא מהחדר או שהחיבור נותק.';$('rErr2').textContent=m;if(P2P.fails===5||/host left/.test(String(e&&e.message)))toast(m,true);}}).finally(()=>{if(race)race.timer=setTimeout(racePoll,running?1300:1500)});}
 function raceHandle(st){if(!race||!st||!st.room){if(race&&st&&!st.room){$('rErr2').textContent='החדר נסגר.';}return;}
   race.state=st;race.offset=Date.parse(st.now)-Date.now();
   if(!$('sRace').classList.contains('off'))raceRenderLobby(st);
