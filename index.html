@@ -347,7 +347,7 @@ canvas#board{display:block;width:100%;height:100%;touch-action:none}
   <div class="col">
     <div class="glass topbar"><button class="iconbtn back" aria-label="חזרה"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg></button><h2>הישגים</h2><span class="wallet" id="achCount" dir="ltr">0/0</span></div>
     <div class="achgrid" id="achGrid"></div>
-    <p class="note" style="text-align:center">כל הישג חדש מזכה ב-50 מטבעות.</p>
+    <p class="note" style="text-align:center">כל הישג חדש מזכה ב-50 מטבעות משחק.</p>
     <p class="credit">תוכנן ונבנה על ידי גיא רוזנברג <span dir="ltr">© 2026</span> · כל הזכויות שמורות</p>
   </div>
 </section>
@@ -357,7 +357,7 @@ canvas#board{display:block;width:100%;height:100%;touch-action:none}
     <div class="glass topbar"><button class="iconbtn back" aria-label="חזרה"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg></button><h2>חנות</h2><span class="wallet" dir="ltr"><i class="coin-ico"></i><b id="sCoins">0</b></span></div>
     <div class="seg shopseg"><button id="tabSkin" aria-pressed="true">כדורים</button><button id="tabTrail" aria-pressed="false">שובלים</button><button id="tabAv" aria-pressed="false">דמויות</button></div>
     <div class="shopgrid" id="shopGrid"></div>
-    <p class="note" style="text-align:center">מרוויחים מטבעות מכל משחק, ממשימות היום ומרצף ימים.</p>
+    <p class="note" style="text-align:center">מטבעות המשחק מרוויחים מכל משחק, ממשימות היום ומרצף ימים. הם וירטואליים ומשמשים רק בתוך המשחק.</p>
     <p class="credit">תוכנן ונבנה על ידי גיא רוזנברג <span dir="ltr">© 2026</span> · כל הזכויות שמורות</p>
   </div>
 </section>
@@ -1037,7 +1037,7 @@ function renderShop(){const p=me();if(!p)return;$('sCoins').textContent=p.coins.
     if(it.kind==='skin'){const c=document.createElement('canvas');c.width=c.height=112;drawSkinPreview(c,it.id);b.appendChild(c);}else{const e=document.createElement('div');e.className='em';e.textContent=it.e;b.appendChild(e);}
     if(it.n){const n=document.createElement('b');n.textContent=it.n;b.appendChild(n);}
     const pr=document.createElement('div');pr.className='pr';if(eq)pr.textContent='בשימוש';else if(own)pr.textContent='בחרו';else if(it.excl){pr.textContent='🔒 אירוע חנוכה';b.classList.add('cant');}else{pr.innerHTML='<i class="coin-ico"></i>';pr.appendChild(document.createTextNode(String(it.p)));}b.appendChild(pr);
-    b.onclick=()=>{if(eq)return;if(!own&&it.excl){toast('בלעדי: מדליקים את כל 8 נרות חנוכה',true);return;}if(!own){if(p.coins<it.p){toast('חסרים '+(it.p-p.coins)+' מטבעות',true);buzz(30);return;}p.coins-=it.p;p.owned[it.kind+':'+it.id]=1;ach('shop1');
+    b.onclick=()=>{if(eq)return;if(!own&&it.excl){toast('זוכים בזה בתוך המשחק כשמדליקים את כל 8 הנרות',true);return;}if(!own){if(p.coins<it.p){toast('חסרים '+(it.p-p.coins)+' מטבעות',true);buzz(30);return;}p.coins-=it.p;p.owned[it.kind+':'+it.id]=1;ach('shop1');
         toast('נקנה! 🎉');[784,988,1318].forEach((f,i)=>setTimeout(()=>tone(f,.12,'sine',.07),i*80));buzz([20,40,60]);}else click();
       if(it.kind==='skin')p.skin=it.id;else if(it.kind==='trail')p.trail=it.id;else p.avatar=it.id;save();sprites={};renderShop();renderMeta();};
     G.appendChild(b);});}
@@ -1283,15 +1283,15 @@ function renderHanukkah(){const box=$('hkBox');if(!box)return;const p=me(),night
   const M=$('hkMenorah');M.textContent='';const order=[8,7,6,5,0,4,3,2,1]; // candle 1 on the far right, shamash in the middle
   order.forEach(i=>{const d=document.createElement('div');d.className='hkc'+(i===0?' sham':'');const lit=i===0?night>0:!!p.hanukkah[i];if(lit)d.classList.add('lit');if(i>0&&night>0&&i<=night&&!p.hanukkah[i])d.classList.add('ready');d.innerHTML='<i></i><b></b>';M.appendChild(d);});
   const lit=hkLit(p),btn=$('hkGo');
-  if(night===0){$('hkTitle').textContent='🕎 אירוע חנוכה מתחיל בעוד '+hkDaysLeft()+' ימים';$('hkSub').textContent='ב-4 בדצמבר נפתח עולם חנוכה: כל ערב נר חדש, סופגניות, סביבונים ופרסים בלעדיים.';btn.hidden=true;return;}
+  if(night===0){$('hkTitle').textContent='🕎 אירוע חנוכה מתחיל בעוד '+hkDaysLeft()+' ימים';$('hkSub').textContent='ב-4 בדצמבר נפתח עולם חנוכה: כל ערב נר חדש, סופגניות, סביבונים, וכדור ודמות מיוחדים שאפשר לזכות בהם בתוך המשחק.';btn.hidden=true;return;}
   $('hkTitle').textContent='🕎 אירוע חנוכה · '+lit+' מתוך 8 נרות';
   const next=[1,2,3,4,5,6,7,8].find(i=>i<=night&&!p.hanukkah[i]);
-  if(lit>=8){$('hkSub').textContent='כל הנרות דולקים! קיבלתם את הכדור והדמות הבלעדיים של חנוכה.';btn.hidden=true;}
-  else if(next){$('hkSub').textContent='הערב אפשר להדליק עד נר '+night+'. כל נר שווה 100 מטבעות.';btn.hidden=false;btn.textContent='הדליקו את נר '+next;btn.onclick=()=>{click();startCfg(hanukkahCfg(next),-1);};}
+  if(lit>=8){$('hkSub').textContent='כל הנרות דולקים! כדור ודמות חנוכה נפתחו לכם בחנות של המשחק.';btn.hidden=true;}
+  else if(next){$('hkSub').textContent='הערב אפשר להדליק עד נר '+night+'. כל נר שווה 100 מטבעות משחק.';btn.hidden=false;btn.textContent='הדליקו את נר '+next;btn.onclick=()=>{click();startCfg(hanukkahCfg(next),-1);};}
   else{$('hkSub').textContent='הדלקתם את כל הנרות של היום. נר חדש מחכה מחר בערב.';btn.hidden=true;}}
 function hkEnd(st){const p=me(),n=cfg.event;p.hanukkah=p.hanukkah||{};const key='b'+n;const isBest=score>(p.hanukkah[key]||0);if(isBest)p.hanukkah[key]=score;
   let newly=false;if(st>0&&!p.hanukkah[n]){p.hanukkah[n]=1;newly=true;}
-  if(hkLit(p)>=8&&!p.owned['skin:hanukkah']){p.owned['skin:hanukkah']=1;p.owned['avatar:🕎']=1;setTimeout(()=>toast('כל 8 הנרות! כדור ודמות חנוכה בחנות 🎁'),2600);ach('hanukkah8');}
+  if(hkLit(p)>=8&&!p.owned['skin:hanukkah']){p.owned['skin:hanukkah']=1;p.owned['avatar:🕎']=1;setTimeout(()=>toast('כל 8 הנרות! כדור ודמות חנוכה נפתחו לכם בחנות של המשחק'),2600);ach('hanukkah8');}
   return {newly,isBest};}
 function starsFor(){let s=0;if(homes>=Math.ceil(cfg.balls/2))s=1;if(homes>=cfg.balls)s=2;if(s===2&&timeLeft>=cfg.time*0.3)s=3;return s;}
 function end(){
