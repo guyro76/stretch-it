@@ -18,6 +18,8 @@ html{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bott
 *,*::before,*::after{box-sizing:inherit}
 body{margin:0;font-size:14px;touch-action:manipulation;overscroll-behavior:none;-webkit-tap-highlight-color:transparent}
 img{max-width:100%}[hidden]{display:none!important}
+.ballbtn.needball{box-shadow:0 0 0 3px #30d158,0 0 24px rgba(48,209,88,.85);animation:needb 1s ease-in-out infinite}
+@keyframes needb{0%,100%{box-shadow:0 0 0 3px #30d158,0 0 14px rgba(48,209,88,.6)}50%{box-shadow:0 0 0 4px #5dff8a,0 0 30px rgba(48,209,88,1)}}
 </style>
 </head>
 <body>
@@ -1222,7 +1224,7 @@ function end(){
   if(st===3)burst(180,300,60,['#ffcc00','#ff3b30','#0a84ff','#fff'],320,1.4,300);
 }
 const hudLast={};function setT(id,v){if(hudLast[id]!==v){hudLast[id]=v;$(id).textContent=v;}}
-function hud(){setT('cred',String(credits));setT('score',score.toLocaleString('en-US'));setT('combo','×'+combo);setT('homes',homes+'/'+cfg.balls);setT('mag',String(mag));const dis=mag<=0;if(hudLast.dis!==dis){hudLast.dis=dis;$('ballBtn').disabled=dis;}}
+function hud(){setT('cred',String(credits));setT('score',score.toLocaleString('en-US'));setT('combo','×'+combo);setT('homes',homes+'/'+cfg.balls);setT('mag',String(mag));const dis=mag<=0;if(hudLast.dis!==dis){hudLast.dis=dis;$('ballBtn').disabled=dis;}const nb=needBall();if(hudLast.nb!==nb){hudLast.nb=nb;$('ballBtn').classList.toggle('needball',nb);}}
 function releaseBall(){if(!running||paused||mag<=0||world.t-lastBall<0.45)return;mag--;lastBall=world.t;dropBall(world);const b=world.balls[world.balls.length-1];b.best=0;
   noise(.12,.25,3200,2);tone(500,.08,'sine',.06,900);buzz(12);hud();tutAdvance('ball');}
 function levelOf(b){let k=0;for(let i=0;i<LV.length;i++)if(b.y<LV[i]+45)k=i;return k;}
@@ -1468,6 +1470,14 @@ function drawBoard(dt){
     rail(pd.cx,pd.cy,pd.cx+Math.cos(a)*pd.len,pd.cy+Math.sin(a)*pd.len,7,col,col);
     const hub=ctx.createRadialGradient(pd.cx-3,pd.cy-3,1,pd.cx,pd.cy,11);hub.addColorStop(0,'#fff');hub.addColorStop(.35,col);hub.addColorStop(1,'rgba(0,0,0,.6)');ctx.fillStyle=hub;ctx.beginPath();ctx.arc(pd.cx,pd.cy,10,0,Math.PI*2);ctx.fill();});
   for(let i=0;i<mag;i++)ball(336,LV[0]-30-i*11,.82);
+  // "put a ball in" hint: glowing green arrow over the magazine whenever no ball is in play and balls are waiting
+  if(needBall()){const t=world.t,bob=Math.sin(t*6)*5,tipY=LV[0]-84+bob,x=336,a=.75+.25*Math.sin(t*6);
+    ctx.save();ctx.globalAlpha=a;ctx.lineJoin='round';ctx.lineCap='round';
+    const arrow=()=>{ctx.beginPath();ctx.moveTo(x,tipY);ctx.lineTo(x-13,tipY-15);ctx.lineTo(x-5,tipY-15);ctx.lineTo(x-5,tipY-44);ctx.lineTo(x+5,tipY-44);ctx.lineTo(x+5,tipY-15);ctx.lineTo(x+13,tipY-15);ctx.closePath();};
+    ctx.strokeStyle='rgba(48,209,88,.35)';ctx.lineWidth=12;arrow();ctx.stroke();
+    ctx.strokeStyle='rgba(48,209,88,.6)';ctx.lineWidth=6;arrow();ctx.stroke();
+    const g=ctx.createLinearGradient(0,tipY-44,0,tipY);g.addColorStop(0,'#b8ffcc');g.addColorStop(1,'#30d158');ctx.fillStyle=g;arrow();ctx.fill();
+    ctx.strokeStyle='#eafff0';ctx.lineWidth=1.6;arrow();ctx.stroke();ctx.restore();}
   for(const b of world.balls){
     if(b.state==='live'){let t=trails.get(b);if(!t){t=[];trails.set(b,t);}t.push([b.x,b.y]);if(t.length>10)t.shift();
       const spd=Math.hypot(b.vx,b.vy),tr=(me()&&me().trail)||'none';
@@ -1526,6 +1536,7 @@ function ballRaw(x,y,s,glow){const r=R*s;
   if(SK&&SK.fx==='eight'){ctx.fillStyle='#ffffff';ctx.beginPath();ctx.arc(x,y,r*.48,0,Math.PI*2);ctx.fill();ctx.fillStyle='#111';ctx.font='900 '+(r*.62)+'px -apple-system,Heebo,sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('8',x,y+r*.04);}
   ctx.fillStyle='rgba(255,255,255,.95)';ctx.beginPath();ctx.ellipse(x-r*.35,y-r*.45,r*.32,r*.2,-.5,0,Math.PI*2);ctx.fill();
   ctx.strokeStyle='rgba(255,255,255,.25)';ctx.lineWidth=.6;ctx.beginPath();ctx.arc(x,y,Math.max(.1,r-.3),0,Math.PI*2);ctx.stroke();}
+function needBall(){return running&&!paused&&!ended&&mag>0&&!world.balls.some(b=>b.state==='live');}
 function ringUpdate(){$('ringArc').setAttribute('stroke-dashoffset',(138.2*(1-timeLeft/TOTAL)).toFixed(2));$('tnum').textContent=Math.ceil(timeLeft);}
 
 let shareBlob=null;
