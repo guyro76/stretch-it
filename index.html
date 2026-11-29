@@ -43,6 +43,74 @@ img{max-width:100%}[hidden]{display:none!important}
 .ach.lock{opacity:.45;filter:grayscale(1)}.ach.got{border-color:rgba(255,204,0,.55);background:rgba(255,204,0,.08)}
 @media (max-width:360px){.achgrid{grid-template-columns:1fr}}
 </style>
+
+<style>
+/* Apple design pass (Nov 2026): one dominant action per screen, size-specific tracking/leading, an 8px spacing scale,
+   instant press feedback, critically-damped motion, materialize (scale+blur) instead of plain fades, no glass-on-glass,
+   and the three accessibility signals (reduced motion / transparency / more contrast). */
+:root{--ease:cubic-bezier(.32,.72,0,1);--press:cubic-bezier(.2,0,0,1);
+  --t-display:-.02em;--t-title:-.01em;--t-body:0;--t-caption:.01em}
+body{font-family:"Heebo",-apple-system,BlinkMacSystemFont,system-ui,sans-serif;line-height:1.45}
+button,.field{font-family:inherit}
+h2,h3,.topbar h2,.sheet h2,.card h3{letter-spacing:var(--t-title);line-height:1.15}
+.big,.rcode,.countn,.tile b,.stat b,.wallet{letter-spacing:-.03em}
+.rcode{letter-spacing:.3em}
+.note,.small,.tile span,.stat span,.mlab,.mh small,.ach small,.lvlname{letter-spacing:var(--t-caption)}
+.note{line-height:1.5}
+.col{gap:16px}
+.screen-v:not(.game){padding-block:16px}
+.wm1,.w2{font-family:-apple-system,BlinkMacSystemFont,"SF Pro Display",system-ui,sans-serif}
+/* press feedback lives on pointer-down and is instant */
+button{transition:transform .1s var(--press),background-color .2s var(--ease),box-shadow .2s var(--ease),opacity .2s var(--ease)}
+button:active:not([disabled]){transform:scale(.97)}
+.iconbtn:active:not([disabled]),.chip:active,.seg button:active,.rlv button:active{transform:scale(.92)}
+.sitem:active,.tile:active:not(.lock){transform:scale(.96)}
+/* screens and sheets materialize: scale + blur + opacity together, critically damped */
+.screen-v{transition:opacity .32s var(--ease),transform .4s var(--ease),filter .32s var(--ease)}
+.screen-v.off{transform:scale(.97);filter:blur(8px)}
+.ov:not([hidden]) .sheet{animation:materialize .42s var(--ease) both}
+.ov:not([hidden]){animation:scrim .3s var(--ease) both}
+@keyframes materialize{0%{opacity:0;transform:scale(.94);filter:blur(10px)}100%{opacity:1;transform:none;filter:none}}
+@keyframes scrim{0%{background:rgba(5,6,12,0);-webkit-backdrop-filter:blur(0);backdrop-filter:blur(0)}}
+.toast{transition:opacity .2s var(--ease),transform .35s var(--ease),filter .25s var(--ease);filter:blur(6px)}.toast.on{filter:none}
+/* the one dominant action on Home */
+.playbig{display:flex;flex-direction:column;align-items:center;gap:2px;padding:16px 24px;font-size:24px;font-weight:900;letter-spacing:var(--t-title);line-height:1.1}
+.playbig small{font-size:13.5px;font-weight:700;opacity:.72;letter-spacing:var(--t-caption);max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* menu: a grid of tiles with icons instead of five identical pills */
+.menu{grid-template-columns:1fr 1fr;gap:8px;padding:8px}
+.menu .mt{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-height:88px;padding:12px 8px;border-radius:20px;font-size:15px;line-height:1.2;text-align:center}
+.menu .mt i{font-style:normal;font-size:26px;line-height:1}
+.menu .mt.blue,.menu .mt.raceb{font-weight:800}
+.menu #bInstall,.menu #bAch{grid-column:1/-1;flex-direction:row;gap:8px;min-height:56px}
+.menu #bAch i{font-size:20px}
+.menu .mt small{font-size:11.5px;font-weight:600;opacity:.8;letter-spacing:var(--t-caption)}
+.menu #bInstall i{font-size:20px}
+/* no translucent surface stacked on another translucent surface */
+.glass .btn2,.glass .chip,.glass .tile,.glass .avatar{-webkit-backdrop-filter:none;backdrop-filter:none}
+.glass .btn2:not(.blue):not(.raceb):not(.installb){background:rgba(255,255,255,.1)}
+.setrow{gap:8px}
+/* bright top edge = light catching the material; bigger surfaces read thicker */
+.sheet{box-shadow:inset 0 1px 0 rgba(255,255,255,.32),0 30px 60px rgba(0,0,0,.5);-webkit-backdrop-filter:blur(34px) saturate(180%);backdrop-filter:blur(34px) saturate(180%)}
+.chip,.wallet,.streak,.earned{box-shadow:inset 0 1px 0 rgba(255,255,255,.18)}
+/* accessibility signals */
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important}
+  .screen-v,.toast,button{transition:opacity .2s ease!important}
+  .screen-v.off{transform:none;filter:none}
+  .hero .logo .wm1{animation:none}
+}
+@media (prefers-reduced-transparency:reduce){
+  .glass,.sheet,.toast,.tut,.btn2,.tile,.ov{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+  .glass,.sheet{background:rgba(24,26,38,.96)}.ov{background:rgba(5,6,12,.85)}
+}
+@media (prefers-contrast:more){
+  :root{--stroke:rgba(255,255,255,.55);--ink2:rgba(245,246,250,.88)}
+  .glass,.sheet{background:rgba(16,18,28,.96)}
+  .tile.lock{opacity:.6}
+}
+.ach.lock{opacity:.62}
+@media (max-height:700px){.playbig{padding:12px 20px;font-size:21px}.menu .mt{min-height:72px}.col{gap:12px}}
+</style>
 </head>
 <body>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;500;700;900&display=swap">
@@ -304,23 +372,23 @@ canvas#board{display:block;width:100%;height:100%;touch-action:none}
       <div style="flex:1;min-width:0"><b id="pName">שחקן</b><small id="pStats"></small></div>
       <button class="chip" id="switchP">החלף שחקן</button>
     </div>
-    <div class="glass hkbox" id="hkBox" hidden><h3 id="hkTitle"></h3><div class="hkmenorah" id="hkMenorah" dir="ltr"></div><p class="note" id="hkSub"></p><button class="cta hkgo" id="hkGo" hidden></button></div>
     <div class="glass modebox"><span>רמת קושי</span><div class="seg" id="modeSeg"><button data-m="easy">קל</button><button data-m="normal">רגיל</button><button data-m="pro">אלוף ×1.25</button></div></div>
     <button class="cta playbig" id="bPlay">שחק</button>
+    <div class="glass hkbox" id="hkBox" hidden><h3 id="hkTitle"></h3><div class="hkmenorah" id="hkMenorah" dir="ltr"></div><p class="note" id="hkSub"></p><button class="cta hkgo" id="hkGo" hidden></button></div>
     <div class="glass meta">
       <div class="mtop"><span class="wallet" dir="ltr"><i class="coin-ico"></i><b id="mCoins">0</b></span><span class="streak" id="mStreak" title="רצף ימים">🔥 0</span><button class="btn2 shopb" id="bShop">חנות</button></div>
       <h3 class="mh">משימות היום <small id="mReset"></small></h3>
       <div id="mList" class="mlist"></div>
     </div>
     <div class="glass menu">
-      <button class="btn2" id="bLevels">כל השלבים</button>
-      <button class="btn2 blue" id="bDaily">אתגר יומי</button>
-      <button class="btn2 raceb" id="bRace">מרוץ חי עם חברים</button>
-      <button class="btn2" id="bScores">טבלת שיאים</button>
-      <button class="btn2" id="bAch">🏅 הישגים</button>
-      <button class="btn2 installb" id="bInstall" hidden>📲 התקינו את המשחק בטלפון</button>
+      <button class="btn2 mt" id="bLevels"><i aria-hidden="true">🗺️</i>כל השלבים</button>
+      <button class="btn2 mt blue" id="bDaily"><i aria-hidden="true">📅</i>אתגר יומי</button>
+      <button class="btn2 mt raceb" id="bRace"><i aria-hidden="true">🏁</i>מרוץ חי עם חברים</button>
+      <button class="btn2 mt" id="bScores"><i aria-hidden="true">🏆</i>טבלת שיאים</button>
+      <button class="btn2 mt" id="bAch"><i aria-hidden="true">🏅</i>הישגים</button>
+      <button class="btn2 mt installb" id="bInstall" hidden><i aria-hidden="true">📲</i>התקנה בטלפון</button>
     </div>
-    <div class="row">
+    <div class="row setrow" role="group" aria-label="הגדרות">
       <button class="chip" id="sndT" aria-pressed="true">צליל</button>
       <button class="chip" id="musT" aria-pressed="true">מוזיקה</button>
       <button class="chip" id="vibT" aria-pressed="true">רטט</button>
@@ -810,8 +878,8 @@ const screens=['sHome','sLevels','sScores','sGame','sRace','sShop','sAch'];
 function show(id){screens.forEach(s=>$(s).classList.toggle('off',s!==id));if(id!=='sGame'&&$('tHand'))$('tHand').hidden=true;if(id!=='sGame'&&typeof applyAura==='function')applyAura(THEMES[0]);document.body.classList.toggle('playing',id==='sGame');if(id==='sHome')renderHome();if(id==='sLevels')renderLevels();if(id==='sScores')renderScores();if(id==='sGame')requestAnimationFrame(size);}
 document.querySelectorAll('.back').forEach(b=>b.onclick=()=>{click();show('sHome')});
 function renderHome(){const p=me();if(p){renderMeta();renderMode();renderHanukkah();renderInstall();}$('pName').textContent=p?p.name:'שחקן';$('pStats').textContent=p?starsOf(p)+' מתוך '+LEVELS.length*3+' כוכבים':'';
-  const n=unlockedUpTo(p);$('bPlay').textContent='שחק: שלב '+n+' · '+LEVELS[n-1].name;
-  const d=p&&p.daily[dayKey()];$('bDaily').textContent=d?'אתגר יומי · השיא שלך היום '+d.toLocaleString('en-US'):'אתגר יומי';}
+  const n=unlockedUpTo(p);$('bPlay').innerHTML='שחק<small>שלב '+n+' · '+LEVELS[n-1].name+'</small>';
+  const d=p&&p.daily[dayKey()];$('bDaily').innerHTML='<i aria-hidden="true">📅</i>אתגר יומי'+(d?'<small>השיא שלך היום '+d.toLocaleString('en-US')+'</small>':'');}
 function renderLevels(){const p=me(),g=$('lvlGrid');g.innerHTML='';const up=unlockedUpTo(p);$('starSum').textContent=starsOf(p)+'/'+LEVELS.length*3+' ★';
   LEVELS.forEach((L,i)=>{const n=i+1,rec=(p&&p.levels[n])||{},b=document.createElement('button');b.className='tile'+(n>up?' lock':'')+(n===up?' cur':'');const th=THEMES[i]||THEMES[0];b.style.setProperty('--tc',th.aura[0]);b.style.setProperty('--tb',th.bg[0]);
     const st=rec.stars||0;b.innerHTML='<b>'+(n>up?'🔒':n)+'</b><span></span><div class="st">'+'<i>★</i>'.repeat(st)+'★'.repeat(3-st)+'</div>';b.querySelector('span').textContent=L.name;
